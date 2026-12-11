@@ -1,4 +1,5 @@
 import { readdir, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -13,8 +14,14 @@ const SHARE_LINK_PATTERN = /^https:\/\/www\.doubao\.com\/thread\/[A-Za-z0-9]+$/;
 const REJECT_PATTERN = /(无法直接|不能直接|没办法直接|没有直接生成视频|不支持直接生成视频|无法按照[^。]{0,40}生成[^。]{0,10}视频)/;
 const START_CONFIRM_PATTERN = /本次使用[\s\S]{0,80}?Seedance\s*2\.0\s*Mini[\s\S]{0,200}?预计等待\s*5\s*分钟[\s\S]{0,200}?每日免费额度/;
 const SESSION_SHARE_TESTID = "thread_share_btn_right_side";
-const BROWSER_CACHE = "C:/Users/kk/.codex/plugins/cache/openai-bundled/browser";
 const RATIO_BUTTON_PATTERN = /^(自动|3:4|4:3|9:16|16:9|1:1|21:9)\s*·\s*\d+s$/;
+const BROWSER_CACHE_DIRS = [...new Set([
+  process.env.CODEX_BROWSER_CACHE,
+  process.env.CODEX_HOME
+    ? join(process.env.CODEX_HOME, "plugins", "cache", "openai-bundled", "browser")
+    : null,
+  join(homedir(), ".codex", "plugins", "cache", "openai-bundled", "browser"),
+].filter(Boolean))];
 
 let iabPromise;
 let shareLinkQueue = Promise.resolve();
@@ -33,25 +40,33 @@ export async function getIab() {
 }
 
 async function connectIab() {
-  const entries = await readdir(BROWSER_CACHE, { withFileTypes: true });
-  const versions = entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .reverse();
-
   let lastError;
-  for (const version of versions) {
-    const scriptPath = join(BROWSER_CACHE, version, "scripts", "browser-client.mjs");
+  for (const browserCache of BROWSER_CACHE_DIRS) {
+    let entries;
     try {
-      if (!(await stat(scriptPath)).isFile()) continue;
-      const { setupBrowserRuntime } = await import(pathToFileURL(scriptPath).href);
-      const agent = await setupBrowserRuntime();
-      const iab = await agent.browsers.get("iab");
-      if (!iab) throw new Error("内置浏览器不可用");
-      return iab;
+      entries = await readdir(browserCache, { withFileTypes: true });
     } catch (error) {
       lastError = error;
+      continue;
+    }
+    const versions = entries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .reverse();
+
+    for (const version of versions) {
+      const scriptPath = join(browserCache, version, "scripts", "browser-client.mjs");
+      try {
+        if (!(await stat(scriptPath)).isFile()) continue;
+        const { setupBrowserRuntime } = await import(pathToFileURL(scriptPath).href);
+        const agent = await setupBrowserRuntime();
+        const iab = await agent.browsers.get("iab");
+        if (!iab) throw new Error("内置浏览器不可用");
+        return iab;
+      } catch (error) {
+        lastError = error;
+      }
     }
   }
 

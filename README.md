@@ -16,6 +16,7 @@
 - Codex 桌面端，并具备内置浏览器 `iab`。
 - 已登录豆包账号，且账号有 Seedance 2.0 Mini 视频生成入口。
 - 运行脚本测试时需要 Node.js 22 或更高版本。
+- 脚本会自动在 `$CODEX_HOME/plugins/cache/openai-bundled/browser` 和 `~/.codex/plugins/cache/openai-bundled/browser` 查找内置浏览器；非标准安装可用 `CODEX_BROWSER_CACHE` 指向实际的 `browser` 目录。
 
 ## 安装
 

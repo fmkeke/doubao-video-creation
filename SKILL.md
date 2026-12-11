@@ -80,7 +80,10 @@ Worker 拥有浏览器和会话；每个任务一个标签页，重试只在原�
 Markdown 加粗可忽略。没有这句话就不能判定开始，不能报“已提交”，直接按 `START_NOT_CONFIRMED` 返回。
 
 ```js
-const flow = await import("file:///C:/Users/kk/.config/magpie/library/skills/doubao-video-creation/scripts/doubao-video.mjs");
+import { pathToFileURL } from "node:url";
+
+const skillRoot = "<doubao-video-creation 技能目录绝对路径>";
+const flow = await import(pathToFileURL(`${skillRoot}/scripts/doubao-video.mjs`).href);
 const iab = await flow.getIab();
 
 const tasks = [
@@ -112,6 +115,8 @@ nodeRepl.write(JSON.stringify(
   2
 ));
 ```
+
+`skillRoot` 必须替换成该技能在目标机器上的实际目录；仓库中已包含 `scripts/doubao-video.mjs`。
 
 `runVideoTasks` 会先把所有任务提交完，再并行等结果。每条任务要做到确认语发送后豆包真正进入生成（页面出现“本次使用 Seedance 2.0 Mini 生成”或“视频生成好了”）才切下一条；不要等成片。返回 `pending` 时，用结果里的 `tab` 再调用 `finishVideoTask(tab, { timeoutMs: 360000 })`，不要重开页面或重新上传。
 单次 `js` 调用最多 300 秒，所以 `timeoutMs` 别超过 180000；等不完就按 `pending` 的 `tab` 分块继续等。
